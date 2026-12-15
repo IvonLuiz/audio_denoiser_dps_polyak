@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escuta: DPS, Polyak, CQT-Diff e DDRM</title>
+<meta name="claude:search" content="Página de escuta que compara restaurações de piano feitas com DPS de passo fixo, DPS + Polyak, o passo do CQT-Diff e o DDRM, todos com a mesma prior de difusão de áudio. Para cada tarefa (denoising, lacunas, extensão de banda) há trechos com as versões limpa, observada e restauradas, com espectrograma e um player A/B que troca de versão sem parar a reprodução. Parece um comparador de áudio antes e depois.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e10);--ink:light-dark(#111114,#f1f1f3);--muted:light-dark(#55555e,#a3a3ad);--card:light-dark(#f2f2f0,#18181c);--line:light-dark(#d9d9d6,#2c2c33);--lacquer:#111114;--felt:#c8102e;--felt-ink:light-dark(#a50d26,#ff5a73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--lacquer);color:#f4f4f4;padding-bottom:0}
+header h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px}
+header p{max-width:68ch;margin:0 0 10px;color:#d6d6da}
+header .keys{display:block;width:100%;height:56px;margin-top:28px}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px}
+nav a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--felt)}
+section{border-bottom:1px solid var(--line)}
+h2{font-weight:800;font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0 0 8px}
+.lede{color:var(--muted);max-width:75ch;margin:0 0 24px}
+.cards{display:grid;gap:22px}
+.card{background:var(--card);border-radius:10px;padding:clamp(14px,2vw,22px)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:12px}
+.meta b{font-size:18px}
+.meta span{color:var(--muted)}
+.meta .rank{color:var(--felt-ink);font-weight:700}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+.axis{display:flex;flex-direction:column;justify-content:space-between;font-size:13px;color:var(--muted);text-align:right;padding-block:0}
+.spec{position:relative;aspect-ratio:3/1;background:#000;border-radius:6px;overflow:hidden;cursor:pointer}
+.spec img{position:absolute;inset:0;width:100%;height:100%;display:none}
+.spec img.on{display:block}
+.spec .head{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;box-shadow:0 0 0 1px #0006;pointer-events:none}
+.spec .gap{position:absolute;top:0;bottom:0;border-inline:1px dashed #ffffffb0;background:#ffffff14;pointer-events:none}
+.spec .cut{position:absolute;left:0;right:0;border-top:1px dashed #ffffffc0;pointer-events:none}
+.spec .cut i{position:absolute;right:6px;top:-22px;font-size:13px;font-style:normal;color:#fff;background:#0009;padding:0 4px;border-radius:3px}
+.bar{display:flex;align-items:center;gap:12px;margin:12px 0}
+.play{width:48px;height:48px;border-radius:50%;border:0;background:var(--felt);color:#fff;font-size:18px;cursor:pointer;flex:none}
+.play:focus-visible,.ver:focus-visible{outline:3px solid var(--felt);outline-offset:2px}
+.time{font-variant-numeric:tabular-nums;color:var(--muted)}
+.hint{color:var(--muted);font-size:14px}
+.vers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ver{min-height:64px;text-align:left;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+.ver b{display:block;font-size:16px}
+.ver small{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+.ver.on{border-color:var(--felt);box-shadow:inset 0 0 0 1px var(--felt)}
+footer{color:var(--muted);font-size:14px}
+footer p{max-width:80ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Escuta: DPS, DPS + Polyak, CQT-Diff e DDRM</h1>
+  <p id="intro"></p>
+  <p>Clique numa versão para trocar sem parar a reprodução e clique no espectrograma para pular. Todas as versões de um trecho tocam com o mesmo ganho, então as diferenças de volume são reais. Use fones de ouvido.</p>
+  <nav id="nav"></nav>
+ </div>
+ <svg class="keys" viewBox="0 0 700 56" preserveAspectRatio="none" aria-hidden="true">
+  <defs><pattern id="oct" width="70" height="56" patternUnits="userSpaceOnUse">
+   <rect width="70" height="56" fill="#f4f4f2"/>
+   <g stroke="#9a9a9a" stroke-width="0.8"><line x1="10" y1="0" x2="10" y2="56"/><line x1="20" y1="0" x2="20" y2="56"/><line x1="30" y1="0" x2="30" y2="56"/><line x1="40" y1="0" x2="40" y2="56"/><line x1="50" y1="0" x2="50" y2="56"/><line x1="60" y1="0" x2="60" y2="56"/><line x1="70" y1="0" x2="70" y2="56"/></g>
+   <g fill="#111114"><rect x="6.5" width="6" height="34" rx="1"/><rect x="17.5" width="6" height="34" rx="1"/><rect x="36.5" width="6" height="34" rx="1"/><rect x="47" width="6" height="34" rx="1"/><rect x="57.5" width="6" height="34" rx="1"/></g>
+  </pattern></defs>
+  <rect width="700" height="56" fill="url(#oct)"/>
+ </svg>
+</header>
+<main id="main"></main>
+<footer class="band"><div class="wrap">
+ <p id="foot"></p>
+</div></footer>
+<script id="data" type="application/json">{"tasks": [{"id": "denoising_snr10", "title": "Denoising a 10 dB", "clips": [{"id": "evaluation_01_1", "rank": "menor ganho", "gain_db": 0.9941276026264259, "level_dbfs": -20.819659729575953, "playback_gain_db": 0.8196597295759532, "versions": [{"id": "clean", "audio": "audio/denoising_snr10/evaluation_01_1/clean.wav", "image": "spec/denoising_snr10/evaluation_01_1/clean.jpg"}, {"id": "observed", "audio": "audio/denoising_snr10/evaluation_01_1/observed.wav", "image": "spec/denoising_snr10/evaluation_01_1/observed.jpg", "snr": 9.99, "si_sdr": 10.01, "lsd": 30.31, "discrepancy": 0.0, "visqol": 2.33}, {"id": "dps", "audio": "audio/denoising_snr10/evaluation_01_1/dps.wav", "image": "spec/denoising_snr10/evaluation_01_1/dps.jpg", "snr": 7.6, "si_sdr": 12.3, "lsd": 20.34, "discrepancy": 1.48, "visqol": 2.73}, {"id": "dps_cqtdiff", "audio": "audio/denoising_snr10/evaluation_01_1/dps_cqtdiff.wav", "image": "spec/denoising_snr10/evaluation_01_1/dps_cqtdiff.jpg", "snr": 17.62, "si_sdr": 17.57, "lsd": 14.84, "discrepancy": 0.91, "visqol": 3.45}, {"id": "ddrm", "audio": "audio/denoising_snr10/evaluation_01_1/ddrm.wav", "image": "spec/denoising_snr10/evaluation_01_1/ddrm.jpg", "snr": 20.07, "si_sdr": 20.03, "lsd": 5.02, "discrepancy": 0.93, "visqol": 4.61}, {"id": "dps_polyak", "audio": "audio/denoising_snr10/evaluation_01_1/dps_polyak.wav", "image": "spec/denoising_snr10/evaluation_01_1/dps_polyak.jpg", "snr": 15.77, "si_sdr": 15.66, "lsd": 11.16, "discrepancy": 1.0, "visqol": 3.72}]}, {"id": "evaluation_12_0", "rank": "ganho mediano", "gain_db": 1.8707643769225664, "level_dbfs": -20.74840037266382, "playback_gain_db": 0.7484003726638193, "versions": [{"id": "clean", "audio": "audio/denoising_snr10/evaluation_12_0/clean.wav", "image": "spec/denoising_snr10/evaluation_12_0/clean.jpg"}, {"id": "observed", "audio": "audio/denoising_snr10/evaluation_12_0/observed.wav", "image": "spec/denoising_snr10/evaluation_12_0/observed.jpg", "snr": 9.99, "si_sdr": 9.98, "lsd": 26.87, "discrepancy": 0.0, "visqol": 2.11}, {"id": "dps", "audio": "audio/denoising_snr10/evaluation_12_0/dps.wav", "image": "spec/denoising_snr10/evaluation_12_0/dps.jpg", "snr": 13.02, "si_sdr": 12.8, "lsd": 23.51, "discrepancy": 0.42, "visqol": 2.44}, {"id": "dps_cqtdiff", "audio": "audio/denoising_snr10/evaluation_12_0/dps_cqtdiff.wav", "image": "spec/denoising_snr10/evaluation_12_0/dps_cqtdiff.jpg", "snr": 17.04, "si_sdr": 17.0, "lsd": 12.74, "discrepancy": 0.88, "visqol": 3.59}, {"id": "ddrm", "audio": "audio/denoising_snr10/evaluation_12_0/ddrm.wav", "image": "spec/denoising_snr10/evaluation_12_0/ddrm.jpg", "snr": 19.26, "si_sdr": 19.21, "lsd": 6.68, "discrepancy": 0.91, "visqol": 4.03}, {"id": "dps_polyak", "audio": "audio/denoising_snr10/evaluation_12_0/dps_polyak.wav", "image": "spec/denoising_snr10/evaluation_12_0/dps_polyak.jpg", "snr": 16.88, "si_sdr": 16.8, "lsd": 6.59, "discrepancy": 1.0, "visqol": 4.31}]}, {"id": "evaluation_12_1", "rank": "maior ganho", "gain_db": 2.4622689426535116, "level_dbfs": -29.759175392733624, "playback_gain_db": 9.759175392733624, "versions": [{"id": "clean", "audio": "audio/denoising_snr10/evaluation_12_1/clean.wav", "image": "spec/denoising_snr10/evaluation_12_1/clean.jpg"}, {"id": "observed", "audio": "audio/denoising_snr10/evaluation_12_1/observed.wav", "image": "spec/denoising_snr10/evaluation_12_1/observed.jpg", "snr": 9.99, "si_sdr": 9.99, "lsd": 24.87, "discrepancy": 0.0, "visqol": 2.08}, {"id": "dps", "audio": "audio/denoising_snr10/evaluation_12_1/dps.wav", "image": "spec/denoising_snr10/evaluation_12_1/dps.jpg", "snr": 10.22, "si_sdr": 10.22, "lsd": 24.62, "discrepancy": 0.04, "visqol": 2.08}, {"id": "dps_cqtdiff", "audio": "audio/denoising_snr10/evaluation_12_1/dps_cqtdiff.wav", "image": "spec/denoising_snr10/evaluation_12_1/dps_cqtdiff.jpg", "snr": 18.3, "si_sdr": 18.29, "lsd": 9.35, "discrepancy": 0.89, "visqol": 3.4}, {"id": "ddrm", "audio": "audio/denoising_snr10/evaluation_12_1/ddrm.wav", "image": "spec/denoising_snr10/evaluation_12_1/ddrm.jpg", "snr": 20.04, "si_sdr": 20.0, "lsd": 4.08, "discrepancy": 0.97, "visqol": 4.49}, {"id": "dps_polyak", "audio": "audio/denoising_snr10/evaluation_12_1/dps_polyak.wav", "image": "spec/denoising_snr10/evaluation_12_1/dps_polyak.jpg", "snr": 18.44, "si_sdr": 18.4, "lsd": 3.9, "discrepancy": 1.0, "visqol": 4.55}]}], "available": 32}, {"id": "gap_inpainting", "title": "Lacunas de 4 × 100 ms", "clips": [{"id": "evaluation_13_1", "rank": "menor ganho", "gain_db": 0.7165662714125762, "level_dbfs": -27.83764617663924, "playback_gain_db": 7.8376461766392405, "versions": [{"id": "clean", "audio": "audio/gap_inpainting/evaluation_13_1/clean.wav", "image": "spec/gap_inpainting/evaluation_13_1/clean.jpg"}, {"id": "observed", "audio": "audio/gap_inpainting/evaluation_13_1/observed.wav", "image": "spec/gap_inpainting/evaluation_13_1/observed.jpg", "snr": 12.02, "si_sdr": 11.74, "lsd": 8.46, "discrepancy": 0.0, "gap_snr": 0.0, "visqol": 3.64}, {"id": "dps", "audio": "audio/gap_inpainting/evaluation_13_1/dps.wav", "image": "spec/gap_inpainting/evaluation_13_1/dps.jpg", "snr": 15.93, "si_sdr": 15.83, "lsd": 8.83, "discrepancy": 0.32, "gap_snr": 4.02, "visqol": 3.65}, {"id": "dps_cqtdiff", "audio": "audio/gap_inpainting/evaluation_13_1/dps_cqtdiff.wav", "image": "spec/gap_inpainting/evaluation_13_1/dps_cqtdiff.jpg", "snr": 17.04, "si_sdr": 16.96, "lsd": 4.51, "discrepancy": 0.63, "gap_snr": 5.09, "visqol": 4.24}, {"id": "ddrm", "audio": "audio/gap_inpainting/evaluation_13_1/ddrm.wav", "image": "spec/gap_inpainting/evaluation_13_1/ddrm.jpg", "snr": 14.4, "si_sdr": 14.24, "lsd": 5.68, "discrepancy": 2.52, "gap_snr": 3.0, "visqol": 4.02}, {"id": "dps_polyak", "audio": "audio/gap_inpainting/evaluation_13_1/dps_polyak.wav", "image": "spec/gap_inpainting/evaluation_13_1/dps_polyak.jpg", "snr": 16.99, "si_sdr": 16.9, "lsd": 4.17, "discrepancy": 1.0, "gap_snr": 5.11, "visqol": 4.36}], "gaps": [[0.0, 0.334197998046875], [0.358612060546875, 0.4874725341796875], [0.5118865966796875, 0.5619354248046875], [0.5863494873046875, 0.63818359375]]}, {"id": "evaluation_11_1", "rank": "ganho mediano", "gain_db": 1.0831158033822095, "level_dbfs": -16.31082564179089, "playback_gain_db": -3.6891743582091117, "versions": [{"id": "clean", "audio": "audio/gap_inpainting/evaluation_11_1/clean.wav", "image": "spec/gap_inpainting/evaluation_11_1/clean.jpg"}, {"id": "observed", "audio": "audio/gap_inpainting/evaluation_11_1/observed.wav", "image": "spec/gap_inpainting/evaluation_11_1/observed.jpg", "snr": 9.66, "si_sdr": 9.16, "lsd": 15.24, "discrepancy": 0.0, "gap_snr": 0.0, "visqol": 3.23}, {"id": "dps", "audio": "audio/gap_inpainting/evaluation_11_1/dps.wav", "image": "spec/gap_inpainting/evaluation_11_1/dps.jpg", "snr": 14.64, "si_sdr": 14.5, "lsd": 14.84, "discrepancy": 0.14, "gap_snr": 5.07, "visqol": 3.41}, {"id": "dps_cqtdiff", "audio": "audio/gap_inpainting/evaluation_11_1/dps_cqtdiff.wav", "image": "spec/gap_inpainting/evaluation_11_1/dps_cqtdiff.jpg", "snr": 14.94, "si_sdr": 14.82, "lsd": 8.49, "discrepancy": 0.64, "gap_snr": 5.31, "visqol": 4.08}, {"id": "ddrm", "audio": "audio/gap_inpainting/evaluation_11_1/ddrm.wav", "image": "spec/gap_inpainting/evaluation_11_1/ddrm.jpg", "snr": 15.4, "si_sdr": 15.28, "lsd": 5.61, "discrepancy": 0.94, "gap_snr": 5.78, "visqol": 4.25}, {"id": "dps_polyak", "audio": "audio/gap_inpainting/evaluation_11_1/dps_polyak.wav", "image": "spec/gap_inpainting/evaluation_11_1/dps_polyak.jpg", "snr": 14.14, "si_sdr": 14.0, "lsd": 5.74, "discrepancy": 1.0, "gap_snr": 4.51, "visqol": 4.5}], "gaps": [[0.0, 0.1321563720703125], [0.1565704345703125, 0.4617156982421875], [0.4861297607421875, 0.5456390380859375], [0.5700531005859375, 0.737060546875]]}, {"id": "evaluation_15_0", "rank": "maior ganho", "gain_db": 1.470508223335468, "level_dbfs": -35.46218539813582, "playback_gain_db": 15.462185398135823, "versions": [{"id": "clean", "audio": "audio/gap_inpainting/evaluation_15_0/clean.wav", "image": "spec/gap_inpainting/evaluation_15_0/clean.jpg"}, {"id": "observed", "audio": "audio/gap_inpainting/evaluation_15_0/observed.wav", "image": "spec/gap_inpainting/evaluation_15_0/observed.jpg", "snr": 13.22, "si_sdr": 13.01, "lsd": 5.98, "discrepancy": 0.0, "gap_snr": 0.0, "visqol": 3.31}, {"id": "dps", "audio": "audio/gap_inpainting/evaluation_15_0/dps.wav", "image": "spec/gap_inpainting/evaluation_15_0/dps.jpg", "snr": 19.88, "si_sdr": 19.86, "lsd": 7.85, "discrepancy": 1.27, "gap_snr": 7.67, "visqol": 3.13}, {"id": "dps_cqtdiff", "audio": "audio/gap_inpainting/evaluation_15_0/dps_cqtdiff.wav", "image": "spec/gap_inpainting/evaluation_15_0/dps_cqtdiff.jpg", "snr": 22.03, "si_sdr": 22.01, "lsd": 2.45, "discrepancy": 0.7, "gap_snr": 9.0, "visqol": 4.03}, {"id": "ddrm", "audio": "audio/gap_inpainting/evaluation_15_0/ddrm.wav", "image": "spec/gap_inpainting/evaluation_15_0/ddrm.jpg", "snr": 17.76, "si_sdr": 17.69, "lsd": 3.49, "discrepancy": 3.18, "gap_snr": 7.46, "visqol": 3.89}, {"id": "dps_polyak", "audio": "audio/gap_inpainting/evaluation_15_0/dps_polyak.wav", "image": "spec/gap_inpainting/evaluation_15_0/dps_polyak.jpg", "snr": 20.14, "si_sdr": 20.12, "lsd": 1.99, "discrepancy": 1.0, "gap_snr": 7.05, "visqol": 4.6}], "gaps": [[0.0, 0.1635589599609375], [0.1879730224609375, 0.36737060546875], [0.39178466796875, 0.395751953125], [0.420166015625, 0.5166168212890625]]}], "available": 32}, {"id": "bandwidth_extension", "title": "Extensão de banda a partir de 2 kHz", "clips": [{"id": "evaluation_05_0", "rank": "menor ganho", "gain_db": -0.13930287293378285, "level_dbfs": -33.23685910716847, "playback_gain_db": 13.23685910716847, "versions": [{"id": "clean", "audio": "audio/bandwidth_extension/evaluation_05_0/clean.wav", "image": "spec/bandwidth_extension/evaluation_05_0/clean.jpg"}, {"id": "observed", "audio": "audio/bandwidth_extension/evaluation_05_0/observed.wav", "image": "spec/bandwidth_extension/evaluation_05_0/observed.jpg", "snr": 26.93, "si_sdr": 26.92, "lsd": 6.95, "discrepancy": 0.87, "lsd_hf": 7.85, "visqol": 3.37}, {"id": "dps", "audio": "audio/bandwidth_extension/evaluation_05_0/dps.wav", "image": "spec/bandwidth_extension/evaluation_05_0/dps.jpg", "snr": 27.55, "si_sdr": 27.54, "lsd": 2.92, "discrepancy": 0.87, "lsd_hf": 2.93, "visqol": 4.36}, {"id": "dps_cqtdiff", "audio": "audio/bandwidth_extension/evaluation_05_0/dps_cqtdiff.wav", "image": "spec/bandwidth_extension/evaluation_05_0/dps_cqtdiff.jpg", "snr": 27.34, "si_sdr": 27.33, "lsd": 3.14, "discrepancy": 0.87, "lsd_hf": 3.23, "visqol": 4.04}, {"id": "ddrm", "audio": "audio/bandwidth_extension/evaluation_05_0/ddrm.wav", "image": "spec/bandwidth_extension/evaluation_05_0/ddrm.jpg", "snr": 20.63, "si_sdr": 20.59, "lsd": 3.53, "discrepancy": 2.88, "lsd_hf": 2.59, "visqol": 4.21}, {"id": "dps_polyak", "audio": "audio/bandwidth_extension/evaluation_05_0/dps_polyak.wav", "image": "spec/bandwidth_extension/evaluation_05_0/dps_polyak.jpg", "snr": 27.1, "si_sdr": 27.09, "lsd": 2.38, "discrepancy": 1.0, "lsd_hf": 2.23, "visqol": 4.22}], "cutoff_khz": 2.0}, {"id": "evaluation_13_1", "rank": "ganho mediano", "gain_db": 0.015582796643368368, "level_dbfs": -27.83764617663924, "playback_gain_db": 7.8376461766392405, "versions": [{"id": "clean", "audio": "audio/bandwidth_extension/evaluation_13_1/clean.wav", "image": "spec/bandwidth_extension/evaluation_13_1/clean.jpg"}, {"id": "observed", "audio": "audio/bandwidth_extension/evaluation_13_1/observed.wav", "image": "spec/bandwidth_extension/evaluation_13_1/observed.jpg", "snr": 15.16, "si_sdr": 15.03, "lsd": 10.48, "discrepancy": 0.87, "lsd_hf": 12.03, "visqol": 3.68}, {"id": "dps", "audio": "audio/bandwidth_extension/evaluation_13_1/dps.wav", "image": "spec/bandwidth_extension/evaluation_13_1/dps.jpg", "snr": 13.61, "si_sdr": 13.44, "lsd": 5.14, "discrepancy": 0.87, "lsd_hf": 5.76, "visqol": 4.24}, {"id": "dps_cqtdiff", "audio": "audio/bandwidth_extension/evaluation_13_1/dps_cqtdiff.wav", "image": "spec/bandwidth_extension/evaluation_13_1/dps_cqtdiff.jpg", "snr": 13.04, "si_sdr": 12.86, "lsd": 5.13, "discrepancy": 0.87, "lsd_hf": 5.75, "visqol": 4.3}, {"id": "ddrm", "audio": "audio/bandwidth_extension/evaluation_13_1/ddrm.wav", "image": "spec/bandwidth_extension/evaluation_13_1/ddrm.jpg", "snr": 14.1, "si_sdr": 13.93, "lsd": 7.12, "discrepancy": 2.04, "lsd_hf": 7.62, "visqol": 3.91}, {"id": "dps_polyak", "audio": "audio/bandwidth_extension/evaluation_13_1/dps_polyak.wav", "image": "spec/bandwidth_extension/evaluation_13_1/dps_polyak.jpg", "snr": 13.06, "si_sdr": 12.87, "lsd": 5.18, "discrepancy": 1.0, "lsd_hf": 5.72, "visqol": 4.26}], "cutoff_khz": 2.0}, {"id": "evaluation_01_1", "rank": "maior ganho", "gain_db": 0.8316972259282771, "level_dbfs": -20.819659729575953, "playback_gain_db": 0.8196597295759532, "versions": [{"id": "clean", "audio": "audio/bandwidth_extension/evaluation_01_1/clean.wav", "image": "spec/bandwidth_extension/evaluation_01_1/clean.jpg"}, {"id": "observed", "audio": "audio/bandwidth_extension/evaluation_01_1/observed.wav", "image": "spec/bandwidth_extension/evaluation_01_1/observed.jpg", "snr": 26.26, "si_sdr": 26.25, "lsd": 14.21, "discrepancy": 0.87, "lsd_hf": 16.29, "visqol": 3.39}, {"id": "dps", "audio": "audio/bandwidth_extension/evaluation_01_1/dps.wav", "image": "spec/bandwidth_extension/evaluation_01_1/dps.jpg", "snr": 25.53, "si_sdr": 25.52, "lsd": 9.65, "discrepancy": 0.87, "lsd_hf": 10.95, "visqol": 3.82}, {"id": "dps_cqtdiff", "audio": "audio/bandwidth_extension/evaluation_01_1/dps_cqtdiff.wav", "image": "spec/bandwidth_extension/evaluation_01_1/dps_cqtdiff.jpg", "snr": 25.64, "si_sdr": 25.63, "lsd": 7.51, "discrepancy": 0.87, "lsd_hf": 8.45, "visqol": 3.91}, {"id": "ddrm", "audio": "audio/bandwidth_extension/evaluation_01_1/ddrm.wav", "image": "spec/bandwidth_extension/evaluation_01_1/ddrm.jpg", "snr": 26.19, "si_sdr": 26.18, "lsd": 4.8, "discrepancy": 1.21, "lsd_hf": 4.99, "visqol": 4.62}, {"id": "dps_polyak", "audio": "audio/bandwidth_extension/evaluation_01_1/dps_polyak.wav", "image": "spec/bandwidth_extension/evaluation_01_1/dps_polyak.jpg", "snr": 25.41, "si_sdr": 25.4, "lsd": 4.15, "discrepancy": 1.0, "lsd_hf": 4.36, "visqol": 4.65}], "cutoff_khz": 2.0}], "available": 32}], "methods": ["dps", "dps_polyak"], "labels": {"clean": "limpo", "observed": "observação", "dps": "DPS (ζ fixo)", "dps_polyak": "DPS + Polyak", "dps_cqtdiff": "DPS + passo CQT-Diff", "ddrm": "DDRM", "ddrm_paper": "DDRM (η = 0,85)"}, "intro": "Trechos de piano do MAESTRO (conjunto de teste), restaurados com a prior Dance Diffusion <i>maestro-150k</i>. O DPS, com passo fixo, de Polyak ou do CQT-Diff, usa 1.000 passos, como no artigo do DPS; o DDRM usa 20, como no seu artigo. Todos os métodos usam a mesma prior; só muda a regra que impõe a observação. Em cada tarefa há três trechos, escolhidos pela diferença de ViSQOL entre o DPS + Polyak e o DPS de passo fixo: o de menor ganho, o mediano e o de maior ganho.", "footer": "ViSQOL (v3, modo áudio) é uma nota de 1 a 5 que estima a opinião de ouvintes; a cópia exata marca 4,73. É calculado em mono, com referência e estimativa no mesmo volume, e quase não confere o conteúdo nem a banda, por isso a página mostra também SI-SDR e LSD. Todas as métricas são calculadas contra o trecho limpo, sem ganho de reprodução. Discrepância 1,00 significa que o resíduo ‖y − A x̂‖ tem exatamente o tamanho esperado do ruído. Os hiperparâmetros foram escolhidos em trechos de calibração, e as médias citadas vêm de 32 trechos de 16 gravações. O modelo foi treinado no MAESTRO, então estes trechos podem não ser inéditos para ele. Trechos do MAESTRO v3 (Hawthorne et al., 2019), licença CC BY-NC-SA 4.0.", "points": {"denoising_snr10": "Com passo fixo, o DPS quase não tira o chiado: termina com discrepância de 0,40, isto é, reproduz o ruído, e com ViSQOL médio de 2,50, perto dos 2,31 da observação. O Polyak para quando o resíduo chega ao nível do ruído (1,00) e tem o maior ViSQOL entre os métodos guiados (4,33). O DDRM tem SI-SDR 2,3 dB maior (19,4 contra 17,1 dB) e ViSQOL próximo (4,26). O passo do CQT-Diff chega a 17,2 dB de SI-SDR, mas deixa parte do chiado (ViSQOL 3,56).", "gap_inpainting": "O ζ fixo e o passo do CQT-Diff ajustam parte do ruído dos trechos observados (discrepância de 0,53 e 0,66). O Polyak ajusta exatamente (1,00), tem o maior ViSQOL (4,42) e o menor LSD (4,0 dB) e preenche as lacunas quase como o CQT-Diff (5,5 contra 5,6 dB de SNR dentro delas). O DDRM preenche pior (4,4 dB) e se afasta dos trechos observados (discrepância de 1,79); o Polyak teve ViSQOL maior que o dele nos 32 trechos.", "bandwidth_extension": "Acima de 2 kHz só há ruído na observação, e nenhuma estimativa o reproduz: a discrepância não desce de 0,87. O ζ fixo e o passo do CQT-Diff ficam nesse piso, isto é, copiam também o ruído dos graves. O Polyak para em 1,00, recria agudos mais próximos dos originais (LSD acima de 2 kHz de 4,7 dB, contra 6,5 do ζ fixo e 5,9 do DDRM) e tem o maior ViSQOL (4,37). O Wiener tem o maior SI-SDR (24,3 dB), mas não recria os agudos."}, "pick_unit": "de ViSQOL", "pick_digits": 2}</script>
+<script>
+{
+const data = JSON.parse(document.getElementById('data').textContent);
+const points = data.points || {};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (x, d = 1) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.', ',');
+const signed = (x, d = 1) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d).replace('.', ',');
+const label = id => data.labels[id] || id;
+const last = data.methods[data.methods.length - 1], prev = data.methods[data.methods.length - 2];
+
+const metricsText = v => {
+  if (v.id === 'clean') return 'referência';
+  const parts = v.visqol !== undefined
+    ? [`ViSQOL ${num(v.visqol, 2)}`, `SI-SDR ${num(v.si_sdr)} dB`, `LSD ${num(v.lsd)} dB`]
+    : [`SNR ${num(v.snr)} dB`, `LSD ${num(v.lsd)} dB`];
+  if (v.gap_snr !== undefined) parts.push(`SNR nas lacunas ${num(v.gap_snr)} dB`);
+  if (v.lsd_hf !== undefined) parts.push(`LSD &gt; 2 kHz ${num(v.lsd_hf)} dB`);
+  parts.push(`discrepância ${num(v.discrepancy, 2)}`);
+  return parts.join(' · ');
+};
+
+document.getElementById('intro').innerHTML = data.intro;
+document.getElementById('foot').innerHTML = data.footer;
+document.getElementById('nav').innerHTML = data.tasks.map(t => `<a href="#${esc(t.id)}">${esc(t.title)}</a>`).join('');
+document.getElementById('main').innerHTML = data.tasks.map(t => `
+<section class="band" id="${esc(t.id)}"><div class="wrap">
+ <h2>${esc(t.title)}</h2>
+ <p class="lede">${points[t.id] || ''} Os três trechos saíram de ${t.available} avaliados.</p>
+ <div class="cards">${t.clips.map((c, ci) => `
+  <article class="card" data-task="${esc(t.id)}" data-clip="${ci}">
+   <div class="meta"><b>${esc(c.id)}</b><span>nível ${num(c.level_dbfs)} dBFS</span>
+    <span class="rank">${esc(label(last))} − ${esc(label(prev))}: ${signed(c.gain_db, data.pick_digits)} ${esc(data.pick_unit)} (${esc(c.rank)})</span></div>
+   <div class="stage">
+    <div class="axis"><span>8 kHz</span><span>6</span><span>4</span><span>2</span><span>0</span></div>
+    <div class="spec" title="Clique para pular">
+     ${c.versions.map((v, i) => `<img src="${esc(v.image)}" alt="Espectrograma: ${esc(label(v.id))}" class="${i === 0 ? 'on' : ''}" loading="lazy">`).join('')}
+     ${(c.gaps || []).map(g => `<div class="gap" style="left:${g[0] * 100}%;width:${(g[1] - g[0]) * 100}%"></div>`).join('')}
+     ${c.cutoff_khz ? `<div class="cut" style="top:${(1 - c.cutoff_khz / 8) * 100}%"><i>${num(c.cutoff_khz, 0)} kHz</i></div>` : ''}
+     <div class="head"></div>
+    </div>
+   </div>
+   <div class="bar"><button class="play" aria-label="Tocar">▶</button><span class="time">0,0 / 4,1 s</span><span class="hint"></span></div>
+   <div class="vers">${c.versions.map((v, i) => `
+    <button class="ver${i === 0 ? ' on' : ''}" data-i="${i}"><b>${esc(label(v.id))}</b><small>${metricsText(v)}</small></button>`).join('')}
+   </div>
+  </article>`).join('')}
+ </div>
+</div></section>`).join('');
+
+let ctx = null, active = null;
+const players = new Map();
+
+function player(card) {
+  if (!players.has(card)) {
+    const t = data.tasks.find(t => t.id === card.dataset.task);
+    const clip = t.clips[+card.dataset.clip];
+    players.set(card, {card, clip, sel: 0, playing: false, offset: 0, start: 0, sources: [], gains: [], buffers: null});
+  }
+  return players.get(card);
+}
+
+async function load(p) {
+  if (!p.buffers) {
+    p.buffers = Promise.all(p.clip.versions.map(async v => {
+      const response = await fetch(v.audio);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return ctx.decodeAudioData(await response.arrayBuffer());
+    }));
+  }
+  return p.buffers;
+}
+
+function setHint(p, text) { p.card.querySelector('.hint').textContent = text; }
+
+function stop(p, keep = true) {
+  if (!p.playing) return;
+  if (keep) p.offset += ctx.currentTime - p.start;
+  p.sources.forEach(s => { s.onended = null; try { s.stop(); } catch (e) {} });
+  p.sources = []; p.gains = []; p.playing = false;
+  p.card.querySelector('.play').textContent = '▶';
+  p.card.querySelector('.play').setAttribute('aria-label', 'Tocar');
+}
+
+async function play(p) {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') await ctx.resume();
+    if (active && active !== p) stop(active);
+    active = p;
+    setHint(p, 'carregando…');
+    const buffers = await load(p);
+    setHint(p, '');
+    const duration = buffers[0].duration;
+    if (p.offset >= duration - 0.01) p.offset = 0;
+    p.gains = buffers.map((b, i) => { const g = ctx.createGain(); g.gain.value = i === p.sel ? 1 : 0; g.connect(ctx.destination); return g; });
+    p.sources = buffers.map((b, i) => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(p.gains[i]); return s; });
+    p.start = ctx.currentTime + 0.02;
+    p.sources.forEach(s => s.start(p.start, p.offset));
+    p.sources[0].onended = () => { if (p.playing) { stop(p, false); p.offset = 0; draw(p); } };
+    p.playing = true;
+    p.card.querySelector('.play').textContent = '❚❚';
+    p.card.querySelector('.play').setAttribute('aria-label', 'Pausar');
+    requestAnimationFrame(tick);
+  } catch (error) {
+    setHint(p, 'Não foi possível tocar o áudio: ' + error.message);
+  }
+}
+
+function position(p) {
+  const duration = p.clip.duration || 4.096;
+  const t = p.playing ? p.offset + Math.max(0, ctx.currentTime - p.start) : p.offset;
+  return Math.min(t, duration) / duration;
+}
+
+function draw(p) {
+  const f = position(p);
+  p.card.querySelector('.head').style.left = `calc(${f * 100}% - 1px)`;
+  p.card.querySelector('.time').textContent = `${num(f * 4.096)} / 4,1 s`;
+}
+
+function tick() {
+  if (active) draw(active);
+  if (active && active.playing) requestAnimationFrame(tick);
+}
+
+function select(p, i) {
+  p.sel = i;
+  p.card.querySelectorAll('.ver').forEach((b, j) => b.classList.toggle('on', j === i));
+  p.card.querySelectorAll('.spec img').forEach((im, j) => im.classList.toggle('on', j === i));
+  if (p.playing) p.gains.forEach((g, j) => g.gain.setTargetAtTime(j === i ? 1 : 0, ctx.currentTime, 0.008));
+}
+
+document.getElementById('main').addEventListener('click', event => {
+  const card = event.target.closest('.card');
+  if (!card) return;
+  const p = player(card);
+  const version = event.target.closest('.ver');
+  if (version) { select(p, +version.dataset.i); if (!p.playing) play(p); return; }
+  if (event.target.closest('.play')) { p.playing ? stop(p) : play(p); return; }
+  const spec = event.target.closest('.spec');
+  if (spec) {
+    const box = spec.getBoundingClientRect();
+    stop(p, false);
+    p.offset = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * 4.096;
+    draw(p);
+    play(p);
+  }
+});
+}
+</script>
+</body>
+</html>
